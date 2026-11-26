@@ -80,6 +80,31 @@ li.ok{--st:var(--ok)}li.low{--st:var(--low)}li.out{--st:var(--out)}
 #how ol{margin:0;padding-left:20px}#how li{display:list-item;background:none;border:0;padding:0;margin:0 0 10px;font-size:15px}
 #how button{width:100%;margin-top:6px;padding:12px;border:0;border-radius:8px;background:#1f2937;color:#fff;font-size:15px;font-weight:600}
 .empty{text-align:center;color:var(--mut);padding:40px 20px}
+
+/* ===== Detalhes do produto e recomendação de disco/anel ===== */
+.produto-click{cursor:pointer;transition:transform .12s ease,box-shadow .12s ease}
+.produto-click:active{transform:scale(.99)}
+.produto-click:focus{outline:2px solid var(--acc);outline-offset:2px}
+.tap-hint{margin-top:6px;color:var(--acc);font-size:11px;font-weight:700;letter-spacing:.2px}
+#produtoModal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;padding:16px;z-index:40}
+#produtoModal .produto-box{background:#fff;border-radius:14px;max-width:480px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;padding:18px;box-shadow:0 18px 48px rgba(0,0,0,.25)}
+.produto-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.produto-kicker{font-size:10px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:#6b7280}
+#produtoTitulo{font-size:18px;line-height:1.25;margin:4px 0 0;color:#111827;overflow-wrap:anywhere}
+#produtoFechar{border:0;background:#f3f4f6;color:#374151;border-radius:8px;width:36px;height:36px;font-size:24px;line-height:1;flex:none}
+.produto-resumo{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 18px}
+.produto-chip{background:#f3f4f6;border-radius:7px;padding:6px 9px;font-size:11px;color:#374151}
+.rec-title{font-size:15px;font-weight:800;color:#111827;margin:0 0 3px}
+.rec-subtitle{font-size:12px;color:#6b7280;margin-bottom:12px}
+.rec-card{border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-top:9px}
+.rec-brand{font-size:13px;font-weight:800;letter-spacing:.5px;margin-bottom:9px}
+.rec-brand.socidisco{color:#2563eb}.rec-brand.apollo{color:#15803d}.rec-brand.scherer{color:#b45309}
+.rec-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rec-field{background:#f9fafb;border-radius:7px;padding:8px}
+.rec-field small{display:block;font-size:10px;color:#6b7280;text-transform:uppercase;letter-spacing:.6px}
+.rec-field strong{display:block;margin-top:3px;font-size:13px;color:#111827;overflow-wrap:anywhere}
+.rec-message{background:#f3f4f6;border-radius:9px;padding:12px;color:#4b5563;font-size:13px;line-height:1.45}
+.rec-message strong{color:#111827}
 </style>
 </head>
 <body>
@@ -110,6 +135,18 @@ li.ok{--st:var(--ok)}li.low{--st:var(--low)}li.out{--st:var(--out)}
  <h3 id="alab">Última atualização da planilha</h3><div class="dt" id="adt"></div>
  <p>Confira a data antes de informar disponibilidade aos clientes.</p><p class="off" id="aoff"></p>
  <button id="aok">OK</button></div></div>
+<div id="produtoModal" aria-hidden="true">
+ <div class="produto-box" role="dialog" aria-modal="true" aria-labelledby="produtoTitulo">
+  <div class="produto-top">
+   <div><div class="produto-kicker">Detalhes da semente</div><h3 id="produtoTitulo"></h3></div>
+   <button id="produtoFechar" type="button" aria-label="Fechar">×</button>
+  </div>
+  <div id="produtoResumo" class="produto-resumo"></div>
+  <div class="rec-title">Recomendação de Disco e Anel</div>
+  <div class="rec-subtitle">Consulte as indicações cadastradas para este produto na sacaria.</div>
+  <div id="produtoRecomendacoes"></div>
+ </div>
+</div>
 <div id="how"><div class="box"><h3>Instalar aplicativo</h3><div id="howb"></div><button id="howx">Entendi</button></div></div>
 <script>
 /* ===== CONFIGURAÇÃO ===== */
@@ -138,6 +175,11 @@ SMH BM3063BTMAX FORTIS D C4L 60S,F2MB1AG21978,16.2 KG,2026/2026,145`
 const $=id=>document.getElementById(id);
 let marca=null,dados=[],quando=null,dataPlan="",offline=false,oculto=0;
 const LOGO={sh:"logo-sh.png",bm:"logo-bm.png"};
+// GID da aba RECOMENDAÇÕES: preencher depois que a nova aba for criada e publicada no Google Sheets.
+const RECOMENDACOES_GID = "";
+const PUBLICACAO_BASE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQz_gOb3ZTdN5SaQEauupmuHEqG685ZtR8lfWlRgxvDD2p9i1bdVdOExGEoTkCfyfUkKr4m1eqVwAG6/pub?gid=";
+const RECOMENDACOES_URL = RECOMENDACOES_GID ? PUBLICACAO_BASE + RECOMENDACOES_GID + "&single=true&output=tsv" : "";
+let recomendacoes=[],recomendacoesCarregadas=false,recomendacoesErro="";
 function csv(t){const sep=t.split("\n")[0].includes("\t")?"\t":",";const r=[];let l=[],c="",q=false;
  for(let i=0;i<t.length;i++){const h=t[i];
   if(q){if(h=='"'&&t[i+1]=='"'){c+='"';i++}else if(h=='"')q=false;else c+=h}
@@ -170,6 +212,87 @@ function parse(t){
  }));
 }
 const esc=s=>String(s).replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const normalizar=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
+function parseRecomendacoes(t){
+ const rows=csv(t);
+ const hi=rows.findIndex(r=>r.some(x=>normalizar(x)==="marca")&&r.some(x=>normalizar(x)==="produto"));
+ if(hi<0)throw new Error("Cabeçalho MARCA/PRODUTO não encontrado na aba RECOMENDAÇÕES.");
+ const hd=rows[hi].map(normalizar);
+ const ix=n=>hd.indexOf(normalizar(n));
+ const col={
+  marca:ix("MARCA"),produto:ix("PRODUTO"),
+  sd:ix("SOCIDISCO - DISCO"),sa:ix("SOCIDISCO - ANEL"),
+  ad:ix("APOLLO - DISCO"),aa:ix("APOLLO - ANEL"),
+  hd:ix("SCHERER - DISCO"),ha:ix("SCHERER - ANEL")
+ };
+ if(Object.values(col).some(v=>v<0))throw new Error("Confira os oito títulos da aba RECOMENDAÇÕES.");
+ return rows.slice(hi+1).filter(r=>String(r[col.produto]||"").trim()).map(r=>({
+  marca:String(r[col.marca]||"").trim(),produto:String(r[col.produto]||"").trim(),
+  sd:String(r[col.sd]||"").trim(),sa:String(r[col.sa]||"").trim(),
+  ad:String(r[col.ad]||"").trim(),aa:String(r[col.aa]||"").trim(),
+  hd:String(r[col.hd]||"").trim(),ha:String(r[col.ha]||"").trim()
+ }));
+}
+async function carregarRecomendacoes(){
+ if(recomendacoesCarregadas)return !recomendacoesErro;
+ if(!RECOMENDACOES_URL){
+  recomendacoesErro="A aba RECOMENDAÇÕES ainda precisa ser publicada e conectada ao aplicativo.";
+  recomendacoesCarregadas=true;
+  return false;
+ }
+ try{
+  const r=await fetch(RECOMENDACOES_URL+(RECOMENDACOES_URL.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error("Não foi possível consultar a aba RECOMENDAÇÕES.");
+  recomendacoes=parseRecomendacoes(await r.text());
+  localStorage.setItem("recomendacoes_estoque",JSON.stringify(recomendacoes));
+  recomendacoesErro="";
+  recomendacoesCarregadas=true;
+  return true;
+ }catch(e){
+  const cache=JSON.parse(localStorage.getItem("recomendacoes_estoque")||"null");
+  if(Array.isArray(cache)){recomendacoes=cache;recomendacoesErro="Sem conexão: exibindo recomendações salvas neste aparelho.";}
+  else recomendacoesErro="Não foi possível carregar as recomendações. Verifique se a aba foi publicada.";
+  recomendacoesCarregadas=true;
+  return Array.isArray(cache);
+ }
+}
+function valorRec(v){return v?esc(v):"Não cadastrado";}
+function renderMarcaRec(nome,classe,disco,anel){
+ return `<div class="rec-card"><div class="rec-brand ${classe}">${nome}</div>
+  <div class="rec-fields">
+   <div class="rec-field"><small>Disco</small><strong>${valorRec(disco)}</strong></div>
+   <div class="rec-field"><small>Anel</small><strong>${valorRec(anel)}</strong></div>
+  </div></div>`;
+}
+async function abrirProduto(indice){
+ const p=dados[indice];if(!p)return;
+ $("produtoTitulo").textContent=p.desc;
+ $("produtoResumo").innerHTML=
+  `<span class="produto-chip">Lote: ${esc(p.lote||"—")}</span><span class="produto-chip">Peso: ${esc(p.peso||"—")}</span><span class="produto-chip">Safra: ${esc(p.safra||"—")}</span><span class="produto-chip">Estoque: ${p.qtd} sacos</span>`;
+ $("produtoRecomendacoes").innerHTML='<div class="rec-message">Carregando recomendações…</div>';
+ $("produtoModal").style.display="flex";$("produtoModal").setAttribute("aria-hidden","false");
+ const ok=await carregarRecomendacoes();
+ if(!RECOMENDACOES_URL){
+  $("produtoRecomendacoes").innerHTML='<div class="rec-message"><strong>Quase pronto!</strong><br>A estrutura já está criada. Falta publicar a aba RECOMENDAÇÕES da planilha e informar seu GID para conectar os dados ao aplicativo.</div>';
+  return;
+ }
+ const nomeMarca=marca==="sh"?"Santa Helena":"Biomatrix";
+ const rec=recomendacoes.find(x=>normalizar(x.marca)===normalizar(nomeMarca)&&normalizar(x.produto)===normalizar(p.desc));
+ if(!ok){
+  $("produtoRecomendacoes").innerHTML='<div class="rec-message">'+esc(recomendacoesErro)+'</div>';
+  return;
+ }
+ if(!rec){
+  $("produtoRecomendacoes").innerHTML='<div class="rec-message">Este produto ainda não possui uma linha cadastrada na aba RECOMENDAÇÕES.</div>';
+  return;
+ }
+ const aviso=recomendacoesErro?'<div class="rec-message">'+esc(recomendacoesErro)+'</div>':'';
+ $("produtoRecomendacoes").innerHTML=aviso+
+  renderMarcaRec("SOCIDISCO","socidisco",rec.sd,rec.sa)+
+  renderMarcaRec("APOLLO","apollo",rec.ad,rec.aa)+
+  renderMarcaRec("SCHERER","scherer",rec.hd,rec.ha);
+}
+function fecharProduto(){$("produtoModal").style.display="none";$("produtoModal").setAttribute("aria-hidden","true");}
 async function carregar(){
  const m=MARCAS[marca],ck="cache_"+marca;
  $("upd").textContent="Atualizando estoque pela planilha…";
@@ -198,10 +321,17 @@ function draw(){
  $("upd").textContent=status+(offline?" · Sem conexão: usando dados salvos neste aparelho":" · ")+ls.length+" item(ns) exibido(s)";
  $("list").innerHTML=ls.length?ls.map(x=>{
   const st=x.qtd<=0?"out":x.qtd<=m.baixo?"low":"ok",tx={out:"Esgotado",low:"Estoque baixo",ok:"Disponível"}[st];
-  return `<li class="${st}"><div class="info"><div class="nm">${esc(x.desc)}</div>
-  <div class="det"><div><small>Lote</small><span>${esc(x.lote)}</span></div><div><small>Peso</small><span>${esc(x.peso)}</span></div><div><small>Safra</small><span>${esc(x.safra)}</span></div></div></div>
+  const indice=dados.indexOf(x);
+  return `<li class="${st} produto-click" data-indice="${indice}" role="button" tabindex="0" aria-label="Ver detalhes de ${esc(x.desc)}"><div class="info"><div class="nm">${esc(x.desc)}</div>
+  <div class="det"><div><small>Lote</small><span>${esc(x.lote)}</span></div><div><small>Peso</small><span>${esc(x.peso)}</span></div><div><small>Safra</small><span>${esc(x.safra)}</span></div></div>
+  <div class="tap-hint">Toque para ver Disco e Anel</div></div>
   <div class="q"><b>${x.qtd}</b><i>${tx}</i></div></li>`}).join(""):
   `<div class="empty">Nenhum produto encontrado.</div>`;
+ $("list").querySelectorAll("li[data-indice]").forEach(el=>{
+  const abrir=()=>abrirProduto(Number(el.dataset.indice));
+  el.addEventListener("click",abrir);
+  el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();abrir();}});
+ });
 }
 function entrar(k){
  marca=k;localStorage.setItem("marca",k);document.body.className=k;
@@ -219,6 +349,9 @@ function aviso(){
  $("aviso").style.display="flex";
 }
 $("aok").onclick=()=>$("aviso").style.display="none";
+$("produtoFechar").onclick=fecharProduto;
+$("produtoModal").addEventListener("click",e=>{if(e.target===$("produtoModal"))fecharProduto();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("produtoModal").style.display==="flex")fecharProduto();});
 function sair(){
  localStorage.removeItem("marca");marca=null;document.body.className="";
  document.querySelector("meta[name=theme-color]").content="#1f2937";
