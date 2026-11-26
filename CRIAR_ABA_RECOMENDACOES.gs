@@ -36,7 +36,7 @@ function criarAbaRecomendacoes() {
     });
 
     for (let i = linhaCabecalho + 1; i < dados.length; i++) {
-      const produto = String(dados[i][colunaProduto] || '').replace(/\\s+/g, ' ').trim();
+      const produto = String(dados[i][colunaProduto] || '').replace(/\s+/g, ' ').trim();
       if (produto) produtos.push([origem.marca, produto, '', '', '', '', '', '']);
     }
   });
@@ -116,20 +116,20 @@ function criarAbaRecomendacoes() {
   const urlTsv = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQz_gOb3ZTdN5SaQEauupmuHEqG685ZtR8lfWlRgxvDD2p9i1bdVdOExGEoTkCfyfUkKr4m1eqVwAG6/pub?gid=' + gid + '&single=true&output=tsv';
   ss.toast('Aba RECOMENDAÇÕES pronta. GID: ' + gid, 'Estoque CD Itumbiara/GO', 10);
   SpreadsheetApp.getUi().alert(
-    'Aba RECOMENDAÇÕES criada/atualizada com sucesso!\\n\\n' +
-    'Produtos encontrados: ' + unicos.length + '\\n' +
-    'Novos produtos adicionados: ' + faltantes.length + '\\n' +
-    'GID da aba: ' + gid + '\\n\\n' +
-    'Próximo passo: publique a aba RECOMENDAÇÕES na Web em formato TSV.\\n\\n' +
-    'Link TSV após a publicação:\\n' + urlTsv
+    'Aba RECOMENDAÇÕES criada/atualizada com sucesso!\n\n' +
+    'Produtos encontrados: ' + unicos.length + '\n' +
+    'Novos produtos adicionados: ' + faltantes.length + '\n' +
+    'GID da aba: ' + gid + '\n\n' +
+    'Próximo passo: publique a aba RECOMENDAÇÕES na Web em formato TSV.\n\n' +
+    'Link TSV após a publicação:\n' + urlTsv
   );
 }
 
 function normalizarRecomendacao_(valor) {
   return String(valor || '')
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
